@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { Section } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { NumberInput } from "@/components/ui/NumberInput";
 import { Select } from "@/components/ui/Select";
 import { Segmented } from "@/components/ui/Segmented";
@@ -20,6 +21,7 @@ export default function DocumentOptions() {
         currency, setCurrency,
         wastePercent, setWastePercent,
         documentType, setDocumentType,
+        serviceDate, setServiceDate,
         company,
     } = useStore();
 
@@ -58,6 +60,17 @@ export default function DocumentOptions() {
                     warning={wasteWarning}
                 />
             </div>
+
+            {documentType === 'invoice' && (
+                <Input
+                    type="date"
+                    label={t('serviceDate')}
+                    value={serviceDate}
+                    onChange={(e) => setServiceDate(e.target.value)}
+                    hint={t('serviceDateHint')}
+                    className="sm:max-w-xs"
+                />
+            )}
 
             {showInvoiceWarning && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2.5 text-sm text-warning">

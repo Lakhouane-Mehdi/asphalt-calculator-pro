@@ -1,18 +1,21 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { CURRENCY_SYMBOLS, type Currency, type CompanyProfile } from "../store";
-import { parseLocaleNumber } from "../calc/calculations";
+import { calculateVat, parseLocaleNumber, DEFAULT_VAT_PERCENT } from "../calc/calculations";
 
 interface QuoteData {
     projectName: string;
     clientName: string;
     date: string;
+    /** Printed on invoices; falls back to `date`. */
+    serviceDate?: string;
     signatureData?: string;
     documentType?: 'quote' | 'invoice';
     invoiceNumber?: string;
     company?: CompanyProfile;
     currency?: Currency;
     wastePercent?: number;
+    vatPercent?: number;
     specs: {
         length: string;
         width: string;
@@ -27,8 +30,6 @@ interface QuoteData {
         totalCost: number;
     };
 }
-
-export const GERMAN_VAT_RATE = 0.19;
 
 const LABELS = {
     de: {
@@ -61,7 +62,8 @@ const LABELS = {
         pricePerTon: "Preis pro Tonne",
         subtotal: "Zwischensumme (Netto)",
         vat: "MwSt.",
-        grandTotal: "GESAMTBETRAG (Brutto)",
+        grandTotal: "GESAMTBETRAG",
+        gross: "Brutto",
         signature: "Rechtsverbindliche Unterschrift",
         paymentTerms: "Zahlungsbedingungen",
         taxId: "Steuernr./USt-IdNr.",
@@ -99,6 +101,7 @@ const LABELS = {
         subtotal: "Subtotal (Net)",
         vat: "VAT",
         grandTotal: "TOTAL",
+        gross: "Gross",
         signature: "Authorized Signature",
         paymentTerms: "Payment Terms",
         taxId: "Tax ID / VAT ID",
@@ -192,7 +195,7 @@ export function buildQuote(data: QuoteData): jsPDF {
     doc.text(`${L.project}: ${data.projectName || L.untitledProject}`, 20, infoY + 25);
     doc.text(`${L.client}: ${data.clientName || L.valuedClient}`, 20, infoY + 33);
     if (isInvoice) {
-        doc.text(`${L.serviceDate}: ${data.date}`, 20, infoY + 41);
+        doc.text(`${L.serviceDate}: ${data.serviceDate ?? data.date}`, 20, infoY + 41);
     }
 
     // --- Specs Table ---
@@ -238,10 +241,13 @@ export function buildQuote(data: QuoteData): jsPDF {
     costBody.push([L.totalTonnage, `${num(data.results.tonnage)} t`]);
     costBody.push([L.pricePerTon, money(data.results.pricePerTon)]);
 
-    if (isGerman) {
+    // VAT depends on the company's rate, never on the document language
+    const vatPercent = data.vatPercent ?? DEFAULT_VAT_PERCENT;
+    if (vatPercent > 0) {
+        const { vat, gross } = calculateVat(netTotal, vatPercent);
         costBody.push([L.subtotal, money(netTotal)]);
-        costBody.push([`${L.vat} (${GERMAN_VAT_RATE * 100} %)`, money(netTotal * GERMAN_VAT_RATE)]);
-        costBody.push([L.grandTotal, money(netTotal * (1 + GERMAN_VAT_RATE))]);
+        costBody.push([`${L.vat} (${num(vatPercent)} %)`, money(vat)]);
+        costBody.push([`${L.grandTotal} (${L.gross})`, money(gross)]);
     } else {
         costBody.push([L.grandTotal, money(netTotal)]);
     }
@@ -274,7 +280,11 @@ export function buildQuote(data: QuoteData): jsPDF {
         doc.setFont("helvetica", "bold");
         doc.setTextColor(0, 0, 0);
         doc.text(`${L.signature}:`, 20, lineY - 30);
-        doc.addImage(data.signatureData, "PNG", 20, lineY - 25, 50, 20);
+
+        // Scale to the line without changing the proportions of the drawn signature
+        const { width, height } = doc.getImageProperties(data.signatureData);
+        const scale = Math.min(60 / width, 22 / height);
+        doc.addImage(data.signatureData, "PNG", 20, lineY - 2 - height * scale, width * scale, height * scale);
 
         doc.setDrawColor(0, 0, 0);
         doc.line(20, lineY, 80, lineY);

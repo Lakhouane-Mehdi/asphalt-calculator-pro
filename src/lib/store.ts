@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { z } from 'zod';
-import { calculateTotal, parseLocaleNumber, AsphaltTonnageParams } from './calc/calculations';
+import { calculateTotal, parseLocaleNumber, DEFAULT_VAT_PERCENT, AsphaltTonnageParams } from './calc/calculations';
+import { isIsoDate, todayIso } from './dates';
 
 // --- Validation Schemas ---
 
@@ -66,6 +67,7 @@ export interface CompanyProfile {
     taxId: string;        // Steuernummer / USt-IdNr.
     contact: string;      // phone / email
     paymentTerms: string;
+    vatRate: string;      // percent, as typed
     invoicePrefix: string;
     nextInvoiceNumber: number;
 }
@@ -95,6 +97,10 @@ interface AppState {
     company: CompanyProfile;
     /** Assigned once when an invoice is first issued, then reused for re-exports. */
     invoiceNumber?: string;
+    /** Day the invoice was first issued ("YYYY-MM-DD"). Fixed together with the number. */
+    invoiceDate?: string;
+    /** Day the work was done ("YYYY-MM-DD"). Empty means same as the invoice date. */
+    serviceDate: string;
 
     // Id of the saved job currently open, if any
     currentJobId: number | null;
@@ -120,7 +126,8 @@ interface AppState {
     setWastePercent: (percent: string) => void;
     setDocumentType: (type: 'quote' | 'invoice') => void;
     updateCompany: (updates: Partial<CompanyProfile>) => void;
-    issueInvoiceNumber: () => string;
+    setServiceDate: (date: string) => void;
+    issueInvoice: () => { number: string; date: string };
 
     // Layer Management
     addLayer: (layer: Omit<Layer, 'id' | 'tonnage'>) => void;
@@ -153,6 +160,8 @@ export interface LoadableJob {
     calculatorMode: 'worker' | 'engineer';
     documentType: 'quote' | 'invoice';
     invoiceNumber?: string;
+    invoiceDate?: string;
+    serviceDate?: string;
 }
 
 // --- Store Implementation ---
@@ -216,6 +225,8 @@ export const useStore = create<AppState>()(persist((set, get) => {
         currentJobId: null as number | null,
         isDirty: false,
         invoiceNumber: undefined as string | undefined,
+        invoiceDate: undefined as string | undefined,
+        serviceDate: '',
     };
 
     return {
@@ -230,6 +241,7 @@ export const useStore = create<AppState>()(persist((set, get) => {
             taxId: '',
             contact: '',
             paymentTerms: '',
+            vatRate: String(DEFAULT_VAT_PERCENT),
             invoicePrefix: 'RE-',
             nextInvoiceNumber: 1,
         },
@@ -267,16 +279,26 @@ export const useStore = create<AppState>()(persist((set, get) => {
         },
         setDocumentType: (documentType) => set({ documentType, isDirty: true }),
         updateCompany: (updates) => set((state) => ({ company: { ...state.company, ...updates } })),
-        issueInvoiceNumber: () => {
-            const { company, invoiceNumber } = get();
-            if (invoiceNumber) return invoiceNumber;
+        setServiceDate: (serviceDate) => {
+            if (serviceDate === '' || isIsoDate(serviceDate)) set({ serviceDate, isDirty: true });
+        },
+        issueInvoice: () => {
+            const { company, invoiceNumber, invoiceDate } = get();
+            if (invoiceNumber && invoiceDate) return { number: invoiceNumber, date: invoiceDate };
+            const date = todayIso();
+            // Issued before dates were stored: keep the number, fix the date from now on
+            if (invoiceNumber) {
+                set({ invoiceDate: date, isDirty: true });
+                return { number: invoiceNumber, date };
+            }
             const number = `${company.invoicePrefix}${new Date().getFullYear()}-${String(company.nextInvoiceNumber).padStart(4, '0')}`;
             set({
                 invoiceNumber: number,
+                invoiceDate: date,
                 isDirty: true,
                 company: { ...company, nextInvoiceNumber: company.nextInvoiceNumber + 1 },
             });
-            return number;
+            return { number, date };
         },
 
         // --- Layer Actions ---
@@ -353,6 +375,8 @@ export const useStore = create<AppState>()(persist((set, get) => {
                 calculatorMode: job.calculatorMode,
                 documentType: job.documentType,
                 invoiceNumber: job.invoiceNumber,
+                invoiceDate: job.invoiceDate,
+                serviceDate: job.serviceDate ?? '',
                 currentJobId: job.id ?? null,
                 isDirty: false,
                 // Returns `layers` with per-layer tonnages recomputed, plus the totals
@@ -374,6 +398,8 @@ export const useStore = create<AppState>()(persist((set, get) => {
         return {
             ...current,
             ...saved,
+            // Profiles saved by older versions lack newer fields such as the VAT rate
+            company: { ...current.company, ...saved.company },
             isDirty: typeof saved.isDirty === 'boolean' ? saved.isDirty : hasProjectData,
         };
     },

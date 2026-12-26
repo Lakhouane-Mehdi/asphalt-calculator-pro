@@ -33,6 +33,8 @@ export interface SavedJob {
     // Document trail
     documentType: 'quote' | 'invoice';
     invoiceNumber?: string;
+    invoiceDate?: string;
+    serviceDate?: string;
     notes?: string;
 }
 
@@ -58,9 +60,9 @@ export async function getJob(id: number): Promise<SavedJob | undefined> {
     return jobDb.jobs.get(id);
 }
 
-/** Persist an issued invoice number without overwriting other saved job fields. */
-export async function assignInvoiceNumber(id: number, invoiceNumber: string): Promise<void> {
-    await jobDb.jobs.update(id, { invoiceNumber, documentType: 'invoice', updatedAt: Date.now() });
+/** Persist an issued invoice's number and date without overwriting other saved job fields. */
+export async function assignInvoice(id: number, invoiceNumber: string, invoiceDate: string): Promise<void> {
+    await jobDb.jobs.update(id, { invoiceNumber, invoiceDate, documentType: 'invoice', updatedAt: Date.now() });
 }
 
 export async function saveJob(job: Omit<SavedJob, 'id' | 'createdAt' | 'updatedAt'>, existingId?: number): Promise<number> {
@@ -91,9 +93,11 @@ export async function duplicateJob(id: number, newName: string): Promise<number 
     return jobDb.jobs.add({
         ...rest,
         projectName: newName,
-        // A copy is a fresh quote: never inherit the original's invoice number
+        // A copy is a fresh quote: never inherit the original's invoice number or dates
         documentType: 'quote',
         invoiceNumber: undefined,
+        invoiceDate: undefined,
+        serviceDate: undefined,
         createdAt: now,
         updatedAt: now,
     });

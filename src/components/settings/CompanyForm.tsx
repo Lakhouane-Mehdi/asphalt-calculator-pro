@@ -1,8 +1,10 @@
 "use client";
 
 import { Input } from "@/components/ui/Input";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useStore } from "@/lib/store";
+import { DEFAULT_VAT_PERCENT } from "@/lib/calc/calculations";
 
 /** Company details printed on invoices (§14 UStG). Persisted in the calculator store. */
 export default function CompanyForm() {
@@ -38,6 +40,16 @@ export default function CompanyForm() {
                 label={t('paymentTerms')}
                 value={company.paymentTerms}
                 onChange={(e) => updateCompany({ paymentTerms: e.target.value })}
+            />
+            <NumberInput
+                label={t('vatRate')}
+                unit={t('units.percent')}
+                value={company.vatRate}
+                onChange={(vatRate) => { if (/^[\d,.]*$/.test(vatRate)) updateCompany({ vatRate }); }}
+                placeholder={String(DEFAULT_VAT_PERCENT)}
+                hint={t('vatRateHint')}
+                maxLength={5}
+                className="sm:col-span-2"
             />
             <Input
                 label={t('invoicePrefix')}

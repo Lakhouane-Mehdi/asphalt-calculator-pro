@@ -56,6 +56,20 @@ export function parseLocaleNumber(
     return isNaN(parsed) ? 0 : parsed;
 }
 
+export const DEFAULT_VAT_PERCENT = 19;
+
+/** VAT rate as typed in the settings. Blank means the default; an explicit 0 means no VAT. */
+export function parseVatPercent(raw: string | undefined): number {
+    if (!raw?.trim()) return DEFAULT_VAT_PERCENT;
+    return Math.min(100, Math.max(0, parseLocaleNumber(raw, { decimal: true })));
+}
+
+/** Rounds VAT to cents first, so net + VAT always equals the printed gross total. */
+export function calculateVat(net: number, vatPercent: number): { vat: number; gross: number } {
+    const vat = Math.round((Math.round(net * 100) * vatPercent) / 100) / 100;
+    return { vat, gross: Math.round((net + vat) * 100) / 100 };
+}
+
 export interface AsphaltTonnageParams {
     length: number;
     width: number;

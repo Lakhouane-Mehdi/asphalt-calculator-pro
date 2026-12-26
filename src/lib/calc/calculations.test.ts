@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateTotal, predictCoolingTime, calculateLogistics, parseLocaleNumber, MAX_COOLING_MINUTES } from './calculations';
+import { calculateTotal, predictCoolingTime, calculateLogistics, parseLocaleNumber, parseVatPercent, calculateVat, MAX_COOLING_MINUTES } from './calculations';
 import { layerDisplayName } from './layer-names';
 
 describe('parseLocaleNumber', () => {
@@ -66,6 +66,29 @@ describe('parseLocaleNumber', () => {
         expect(parseLocaleNumber('1 250')).toBe(1250);
         expect(parseLocaleNumber('1\u00a0234\u00a0567,5')).toBe(1234567.5);
         expect(parseLocaleNumber("1'250.50")).toBe(1250.5);
+    });
+});
+
+describe('VAT', () => {
+    it('uses the default when blank and none when set to 0', () => {
+        expect(parseVatPercent(undefined)).toBe(19);
+        expect(parseVatPercent('')).toBe(19);
+        expect(parseVatPercent('0')).toBe(0);
+        expect(parseVatPercent('8,1')).toBe(8.1);
+        expect(parseVatPercent('7.700')).toBe(7.7);
+        expect(parseVatPercent('900')).toBe(100);
+    });
+
+    it('always adds up to the cent', () => {
+        expect(calculateVat(4841, 19)).toEqual({ vat: 919.79, gross: 5760.79 });
+        for (let cents = 1; cents < 200000; cents += 37) {
+            for (const rate of [7, 8.1, 19]) {
+                const net = cents / 100;
+                const { vat, gross } = calculateVat(net, rate);
+                expect(Math.round(net * 100) + Math.round(vat * 100)).toBe(Math.round(gross * 100));
+                expect(Math.abs(vat - (net * rate) / 100)).toBeLessThanOrEqual(0.00500001);
+            }
+        }
     });
 });
 

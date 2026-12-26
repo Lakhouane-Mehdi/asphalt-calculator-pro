@@ -54,7 +54,7 @@ describe('buildQuote', () => {
     it('keeps short payment terms on the page with the total, and never drops long ones', () => {
         const company = {
             name: 'Muster Bau GmbH', address: 'Musterweg 1', taxId: 'DE000000000', contact: 'info@example.com',
-            invoicePrefix: 'RE-', nextInvoiceNumber: 2,
+            vatRate: '19', invoicePrefix: 'RE-', nextInvoiceNumber: 2,
         };
         const invoice = (paymentTerms: string, layerCount: number) => pagesOf(buildQuote(makeQuote(layerCount, {
             documentType: 'invoice', invoiceNumber: 'RE-2026-0001', signatureData: PNG, company: { ...company, paymentTerms },
@@ -65,6 +65,27 @@ describe('buildQuote', () => {
         }
         const long = invoice(`${'Zahlbar innerhalb von 14 Tagen. '.repeat(30)}ENDE`, 3);
         expect(pageWith(long, 'ENDE')).toBeGreaterThanOrEqual(0);
+    });
+
+    it('charges the same VAT in every language, and none at 0 %', () => {
+        const text = (overrides: Partial<QuoteData>) => pagesOf(buildQuote(makeQuote(1, overrides))).join('\n');
+
+        expect(text({ language: 'de' })).toContain('7.060,27');
+        expect(text({ language: 'en' })).toContain('7,060.27');
+        expect(text({ language: 'en' })).toContain('VAT');
+        expect(text({ language: 'de', vatPercent: 8.1 })).toContain('8,1 %');
+
+        const noVat = text({ language: 'de', vatPercent: 0 });
+        expect(noVat).not.toContain('MwSt.');
+        expect(noVat).toContain('5.933,00');
+    });
+
+    it('prints the service date, or the invoice date when none is given', () => {
+        const text = (serviceDate?: string) =>
+            pagesOf(buildQuote(makeQuote(1, { documentType: 'invoice', serviceDate }))).join('\n');
+        expect(text('20.12.2026')).toContain('Leistungsdatum: 20.12.2026');
+        expect(text('20.12.2026')).toContain('Datum: 26.12.2026');
+        expect(text()).toContain('Leistungsdatum: 26.12.2026');
     });
 
     it('marks a thickness that was entered loose', () => {

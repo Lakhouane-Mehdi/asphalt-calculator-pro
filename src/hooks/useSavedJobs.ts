@@ -17,7 +17,7 @@ export function useSavedJobs() {
     const {
         projectName, clientName, siteName, length, width, layers, pricePerTon,
         wastePercent, currency, calculatorMode, documentType,
-        tonnage, netTonnage, area, totalCost, currentJobId, invoiceNumber,
+        tonnage, netTonnage, area, totalCost, currentJobId, invoiceNumber, invoiceDate, serviceDate,
         loadJob, setCurrentJobId, markProjectSaved,
     } = useStore();
 
@@ -44,7 +44,7 @@ export function useSavedJobs() {
         const id = await saveJob({
             projectName, clientName, siteName, length, width, layers,
             pricePerTon, wastePercent, currency, calculatorMode,
-            tonnage, netTonnage, area, totalCost, documentType, invoiceNumber,
+            tonnage, netTonnage, area, totalCost, documentType, invoiceNumber, invoiceDate, serviceDate,
         }, currentJobId ?? undefined);
         setCurrentJobId(id);
         markProjectSaved();
@@ -53,7 +53,7 @@ export function useSavedJobs() {
     }, [
         projectName, clientName, siteName, length, width, layers, pricePerTon, wastePercent,
         currency, calculatorMode, tonnage, netTonnage, area, totalCost, documentType,
-        currentJobId, invoiceNumber, setCurrentJobId, markProjectSaved, refresh,
+        currentJobId, invoiceNumber, invoiceDate, serviceDate, setCurrentJobId, markProjectSaved, refresh,
     ]);
 
     const open = useCallback((job: SavedJob) => {
@@ -71,6 +71,8 @@ export function useSavedJobs() {
             calculatorMode: job.calculatorMode,
             documentType: job.documentType,
             invoiceNumber: job.invoiceNumber,
+            invoiceDate: job.invoiceDate,
+            serviceDate: job.serviceDate,
         });
     }, [loadJob]);
 

@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
     jobDb, listJobs, getJob, saveJob, deleteJob,
-    duplicateJob, exportJobs, importJobs, assignInvoiceNumber, type SavedJob
+    duplicateJob, exportJobs, importJobs, assignInvoice, type SavedJob
 } from './jobs';
 
 type NewJob = Omit<SavedJob, 'id' | 'createdAt' | 'updatedAt'>;
@@ -100,10 +100,12 @@ describe('duplicate', () => {
     });
 
     it('never inherits the original invoice number', async () => {
-        const id = await saveJob(makeJob({ documentType: 'invoice', invoiceNumber: 'RE-2026-0001' }));
+        const id = await saveJob(makeJob({ documentType: 'invoice', invoiceNumber: 'RE-2026-0001', invoiceDate: '2026-12-26', serviceDate: '2026-12-20' }));
         const copy = await getJob((await duplicateJob(id, 'Copy'))!);
 
         expect(copy!.invoiceNumber).toBeUndefined();
+        expect(copy!.invoiceDate).toBeUndefined();
+        expect(copy!.serviceDate).toBeUndefined();
         expect(copy!.documentType).toBe('quote');
     });
 
@@ -115,10 +117,11 @@ describe('duplicate', () => {
 describe('invoice trail', () => {
     it('attaches an issued invoice number without replacing the project', async () => {
         const id = await saveJob(makeJob());
-        await assignInvoiceNumber(id, 'RE-2026-0001');
+        await assignInvoice(id, 'RE-2026-0001', '2026-12-26');
 
         const job = await getJob(id);
         expect(job!.invoiceNumber).toBe('RE-2026-0001');
+        expect(job!.invoiceDate).toBe('2026-12-26');
         expect(job!.documentType).toBe('invoice');
         expect(job!.projectName).toBe('Hauptstraße Overlay');
     });

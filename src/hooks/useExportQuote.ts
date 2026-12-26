@@ -3,30 +3,35 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useStore } from "@/lib/store";
 import { generateQuote } from "@/lib/pdf/quote-generator";
-import { parseLocaleNumber } from "@/lib/calc/calculations";
+import { parseLocaleNumber, parseVatPercent } from "@/lib/calc/calculations";
 import { layerDisplayName } from "@/lib/calc/layer-names";
-import { assignInvoiceNumber } from "@/lib/db/jobs";
+import { assignInvoice } from "@/lib/db/jobs";
+import { formatIsoDate, todayIso } from "@/lib/dates";
+import { localeOf } from "@/lib/format";
 
 export function useExportQuote() {
     const { language } = useLanguage();
     const {
         projectName, clientName, tonnage, netTonnage, area, totalCost,
         length, width, pricePerTon, layers,
-        currency, wastePercent, documentType, company, issueInvoiceNumber, currentJobId
+        currency, wastePercent, documentType, company, issueInvoice, serviceDate, currentJobId
     } = useStore();
 
     const handleExport = (signatureData: string | null) => {
-        // Assign once and reuse on every re-export of this invoice.
-        const invoiceNumber = documentType === 'invoice' ? issueInvoiceNumber() : undefined;
+        // Number and date are assigned once and reused on every re-export of this invoice.
+        const invoice = documentType === 'invoice' ? issueInvoice() : undefined;
+        const locale = localeOf(language);
 
         generateQuote({
             projectName,
             clientName,
-            date: new Date().toLocaleDateString(language === 'de' ? 'de-DE' : 'en-US'),
+            date: formatIsoDate(invoice?.date ?? todayIso(), locale),
+            serviceDate: formatIsoDate(serviceDate, locale) || undefined,
             language,
             documentType,
-            invoiceNumber,
+            invoiceNumber: invoice?.number,
             company,
+            vatPercent: parseVatPercent(company.vatRate),
             currency,
             wastePercent: parseLocaleNumber(wastePercent),
             signatureData: signatureData || undefined,
@@ -48,9 +53,9 @@ export function useExportQuote() {
             }
         });
 
-        if (invoiceNumber && currentJobId != null) {
-            void assignInvoiceNumber(currentJobId, invoiceNumber).catch(() => {
-                // The number remains in the persisted calculator store and can be saved later.
+        if (invoice && currentJobId != null) {
+            void assignInvoice(currentJobId, invoice.number, invoice.date).catch(() => {
+                // Number and date remain in the persisted calculator store and can be saved later.
             });
         }
     };
