@@ -75,6 +75,7 @@ export const translations = {
         // Calculator
         projectName: "Project name",
         clientName: "Client",
+        siteName: "Construction site",
         projectDetails: "Project",
         projectHint: "Optional. Appears on the quote and in saved jobs.",
         dimensions: "Dimensions",
@@ -198,6 +199,7 @@ export const translations = {
         placeholders: {
             project: "e.g. Main Street overlay",
             client: "e.g. City council",
+            site: "e.g. 12 Main Street, Springfield",
             length: "0.0",
             width: "0.0",
             thickness: "0.0",
@@ -401,6 +403,7 @@ export const translations = {
         // Rechner
         projectName: "Projektname",
         clientName: "Auftraggeber",
+        siteName: "Baustelle",
         projectDetails: "Projekt",
         projectHint: "Optional. Erscheint auf dem Angebot und in gespeicherten Projekten.",
         dimensions: "Maße",
@@ -524,6 +527,7 @@ export const translations = {
         placeholders: {
             project: "z. B. Hauptstraße Sanierung",
             client: "z. B. Stadtverwaltung",
+            site: "z. B. Hauptstraße 12, Musterstadt",
             length: "0,0",
             width: "0,0",
             thickness: "0,0",

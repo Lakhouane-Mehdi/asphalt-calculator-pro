@@ -15,7 +15,7 @@ export type SaveResult = { ok: true; id: number } | { ok: false; reason: 'nameRe
  */
 export function useSavedJobs() {
     const {
-        projectName, clientName, length, width, layers, pricePerTon,
+        projectName, clientName, siteName, length, width, layers, pricePerTon,
         wastePercent, currency, calculatorMode, documentType,
         tonnage, netTonnage, area, totalCost, currentJobId, invoiceNumber,
         loadJob, setCurrentJobId, markProjectSaved,
@@ -42,7 +42,7 @@ export function useSavedJobs() {
     const saveCurrent = useCallback(async (): Promise<SaveResult> => {
         if (!projectName.trim()) return { ok: false, reason: 'nameRequired' };
         const id = await saveJob({
-            projectName, clientName, length, width, layers,
+            projectName, clientName, siteName, length, width, layers,
             pricePerTon, wastePercent, currency, calculatorMode,
             tonnage, netTonnage, area, totalCost, documentType, invoiceNumber,
         }, currentJobId ?? undefined);
@@ -51,7 +51,7 @@ export function useSavedJobs() {
         await refresh();
         return { ok: true, id };
     }, [
-        projectName, clientName, length, width, layers, pricePerTon, wastePercent,
+        projectName, clientName, siteName, length, width, layers, pricePerTon, wastePercent,
         currency, calculatorMode, tonnage, netTonnage, area, totalCost, documentType,
         currentJobId, invoiceNumber, setCurrentJobId, markProjectSaved, refresh,
     ]);
@@ -61,6 +61,7 @@ export function useSavedJobs() {
             id: job.id,
             projectName: job.projectName,
             clientName: job.clientName,
+            siteName: job.siteName,
             length: job.length,
             width: job.width,
             layers: job.layers,

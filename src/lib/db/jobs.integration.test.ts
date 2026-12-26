@@ -48,6 +48,14 @@ describe('job persistence', () => {
         expect(loaded!.createdAt).toBeGreaterThan(0);
     });
 
+    it('keeps the construction site, and still accepts jobs saved without one', async () => {
+        const withSite = await saveJob(makeJob({ siteName: 'Hauptstraße 12' }));
+        const withoutSite = await saveJob(makeJob());
+
+        expect((await getJob(withSite))!.siteName).toBe('Hauptstraße 12');
+        expect((await getJob(withoutSite))!.siteName).toBeUndefined();
+    });
+
     it('updates in place when given an existing id instead of duplicating', async () => {
         const id = await saveJob(makeJob());
         const again = await saveJob(makeJob({ projectName: 'Renamed' }), id);

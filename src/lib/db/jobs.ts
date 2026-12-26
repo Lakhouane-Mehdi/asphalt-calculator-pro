@@ -10,6 +10,8 @@ export interface SavedJob {
     id?: number;
     projectName: string;
     clientName: string;
+    /** Absent on jobs saved before the site field existed. */
+    siteName?: string;
     createdAt: number;
     updatedAt: number;
 

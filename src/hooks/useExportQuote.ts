@@ -40,7 +40,7 @@ export function useExportQuote() {
                 })),
             },
             results: {
-                area: area.toString(),
+                area,
                 tonnage,
                 netTonnage,
                 pricePerTon: parseLocaleNumber(pricePerTon),

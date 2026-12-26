@@ -17,7 +17,7 @@ const RECENT_LIMIT = 6;
 export default function ProjectSection({ onProjectOpened }: { onProjectOpened?: () => void }) {
     const { t, language } = useLanguage();
     const { toast } = useToast();
-    const { projectName, setProjectName, clientName, setClientName, isDirty } = useStore();
+    const { projectName, setProjectName, clientName, setClientName, siteName, setSiteName, isDirty } = useStore();
     const { jobs, currentJobId, saveCurrent, open } = useSavedJobs();
     const [saveAttempted, setSaveAttempted] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -86,6 +86,16 @@ export default function ProjectSection({ onProjectOpened }: { onProjectOpened?: 
                     autoComplete="organization"
                     maxLength={100}
                 />
+                <div className="sm:col-span-2">
+                    <Input
+                        label={t('siteName')}
+                        value={siteName}
+                        onChange={(e) => setSiteName(e.target.value)}
+                        placeholder={t('placeholders.site')}
+                        autoComplete="off"
+                        maxLength={100}
+                    />
+                </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

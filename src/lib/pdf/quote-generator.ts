@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { CURRENCY_SYMBOLS, type Currency, type CompanyProfile } from "../store";
+import { parseLocaleNumber } from "../calc/calculations";
 
 interface QuoteData {
     projectName: string;
@@ -19,7 +20,7 @@ interface QuoteData {
     };
     language?: 'en' | 'de';
     results: {
-        area: string;
+        area: number;
         tonnage: number;      // gross, incl. waste
         netTonnage?: number;  // theoretical, before waste
         pricePerTon: number;
@@ -49,6 +50,7 @@ const LABELS = {
         layer: "Schicht",
         custom: "Individuell",
         thickness: "Dicke",
+        loose: "lose",
         density: "Dichte",
         tonnage: "Menge",
         costOverview: "Kostenübersicht",
@@ -85,6 +87,7 @@ const LABELS = {
         layer: "Layer",
         custom: "Custom",
         thickness: "Thickness",
+        loose: "loose",
         density: "Density",
         tonnage: "Tonnage",
         costOverview: "Cost Breakdown",
@@ -104,7 +107,17 @@ const LABELS = {
     },
 };
 
+/** Space kept free at the bottom of a page: the footer band plus a small gap. */
+const FOOTER_CLEARANCE = 35;
+
 export function generateQuote(data: QuoteData) {
+    const docLabel = data.documentType === 'invoice'
+        ? (data.language === 'de' ? 'Rechnung' : 'Invoice')
+        : (data.language === 'de' ? 'Angebot' : 'Quote');
+    buildQuote(data).save(`${docLabel}_${data.projectName.replace(/\s+/g, "_") || "Asphalt_Project"}.pdf`);
+}
+
+export function buildQuote(data: QuoteData): jsPDF {
     const doc = new jsPDF();
     const isGerman = data.language === 'de';
     const L = isGerman ? LABELS.de : LABELS.en;
@@ -187,29 +200,29 @@ export function generateQuote(data: QuoteData) {
     const costHeaderColor: [number, number, number] = [11, 107, 232];
 
     const specsBody: string[][] = [
-        [L.totalLength, `${data.specs.length} m`],
-        [L.totalWidth, `${data.specs.width} m`],
-        [L.totalArea, `${data.results.area} m²`]
+        [L.totalLength, `${num(parseLocaleNumber(data.specs.length))} m`],
+        [L.totalWidth, `${num(parseLocaleNumber(data.specs.width))} m`],
+        [L.totalArea, `${num(data.results.area)} m²`]
     ];
 
     if (data.specs.layers && data.specs.layers.length > 0) {
         data.specs.layers.forEach((layer, index) => {
             specsBody.push([
                 layer.name || `${L.layer} ${index + 1}`,
-                `${L.thickness}: ${layer.thickness}cm | ${L.density}: ${layer.density}t/m³ | ${L.tonnage}: ${layer.tonnage}t`
+                `${L.thickness}: ${num(parseLocaleNumber(layer.thickness, { decimal: true }))} cm${layer.isLoose ? ` (${L.loose})` : ''} | ${L.density}: ${num(parseLocaleNumber(layer.density, { decimal: true }), 3)} t/m³ | ${L.tonnage}: ${num(layer.tonnage)} t`
             ]);
         });
     }
 
     autoTable(doc, {
-        startY: infoY + (isInvoice ? 50 : 45),
+        startY: infoY + (isInvoice ? 48 : 40),
         head: [[L.specification, L.value]],
         body: specsBody,
         theme: "striped",
         headStyles: { fillColor: tableHeaderColor, textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 10, cellPadding: 5 },
+        styles: { fontSize: 10, cellPadding: 2.5 },
         columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } },
-        margin: { left: 20 },
+        margin: { left: 20, bottom: FOOTER_CLEARANCE },
         tableWidth: 170,
     });
 
@@ -233,7 +246,8 @@ export function generateQuote(data: QuoteData) {
         costBody.push([L.grandTotal, money(netTotal)]);
     }
 
-    const currentY = (doc as any).lastAutoTable.finalY + 15;
+    const currentY = (doc as any).lastAutoTable.finalY + 10;
+    let costTop = currentY; // moves if the table is pushed to a new page
 
     autoTable(doc, {
         startY: currentY,
@@ -241,42 +255,54 @@ export function generateQuote(data: QuoteData) {
         body: costBody,
         theme: "grid",
         headStyles: { fillColor: costHeaderColor, textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 10, cellPadding: 5 },
+        styles: { fontSize: 10, cellPadding: 2.5 },
         columnStyles: { 0: { fontStyle: "bold" }, 1: { halign: 'right' } },
-        margin: { left: 110 },
+        margin: { left: 110, bottom: FOOTER_CLEARANCE },
         tableWidth: 80,
+        // The total must stay on the same page as the figures it adds up
+        pageBreak: 'avoid',
+        didDrawCell: ({ section, column, cell }) => {
+            if (section === 'head' && column.index === 0) costTop = cell.y;
+        },
     });
+    const costBottom = (doc as any).lastAutoTable.finalY as number;
+
+    // --- Signature: in the free column beside the costs, so it never lands alone on a page ---
+    if (data.signatureData) {
+        const lineY = costBottom;
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(0, 0, 0);
+        doc.text(`${L.signature}:`, 20, lineY - 30);
+        doc.addImage(data.signatureData, "PNG", 20, lineY - 25, 50, 20);
+
+        doc.setDrawColor(0, 0, 0);
+        doc.line(20, lineY, 80, lineY);
+    }
 
     // --- Payment terms (invoice only) ---
-    let blockY = (doc as any).lastAutoTable.finalY + 12;
     const pageHeight = doc.internal.pageSize.height;
 
     if (isInvoice && data.company?.paymentTerms) {
         doc.setFontSize(9);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(0, 0, 0);
-        doc.text(`${L.paymentTerms}:`, 20, blockY);
         doc.setFont("helvetica", "normal");
-        const terms = doc.splitTextToSize(data.company.paymentTerms, 170) as string[];
-        doc.text(terms, 20, blockY + 5);
-        blockY += 5 + terms.length * 5 + 8;
-    }
-
-    // --- Signature ---
-    if (data.signatureData) {
-        // Start a new page if the signature block would collide with the footer
-        if (blockY + 40 > pageHeight - 35) {
-            doc.addPage();
-            blockY = 30;
-        }
-        doc.setFontSize(12);
-        doc.setFont("helvetica", "bold");
         doc.setTextColor(0, 0, 0);
-        doc.text(`${L.signature}:`, 20, blockY);
-        doc.addImage(data.signatureData, "PNG", 20, blockY + 5, 50, 20);
 
-        doc.setDrawColor(0, 0, 0);
-        doc.line(20, blockY + 30, 80, blockY + 30);
+        // Beside the costs when they fit above the signature, otherwise full width below
+        const columnEnd = data.signatureData ? costBottom - 38 : costBottom;
+        let terms = doc.splitTextToSize(data.company.paymentTerms, 80) as string[];
+        let termsY = costTop + 5;
+        if (termsY + terms.length * 5 > columnEnd) {
+            terms = doc.splitTextToSize(data.company.paymentTerms, 170) as string[];
+            termsY = costBottom + 12;
+            if (termsY + terms.length * 5 > pageHeight - FOOTER_CLEARANCE) {
+                doc.addPage();
+                termsY = 30;
+            }
+        }
+        doc.text(terms, 20, termsY + 5, { lineHeightFactor: 1.5 });
+        doc.setFont("helvetica", "bold");
+        doc.text(`${L.paymentTerms}:`, 20, termsY);
     }
 
     // --- Footer ---
@@ -284,6 +310,7 @@ export function generateQuote(data: QuoteData) {
     doc.rect(0, pageHeight - 30, 210, 30, "F");
 
     doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
     doc.setTextColor(100, 100, 100);
     doc.text(L.generatedBy, 20, pageHeight - 15);
     if (!isInvoice) {
@@ -292,7 +319,5 @@ export function generateQuote(data: QuoteData) {
         doc.text(`${L.taxId}: ${data.company.taxId}`, 20, pageHeight - 10);
     }
 
-    const docLabel = isInvoice ? (isGerman ? 'Rechnung' : 'Invoice') : (isGerman ? 'Angebot' : 'Quote');
-    const filename = `${docLabel}_${data.projectName.replace(/\s+/g, "_") || "Asphalt_Project"}.pdf`;
-    doc.save(filename);
+    return doc;
 }

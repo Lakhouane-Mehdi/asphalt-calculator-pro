@@ -25,7 +25,7 @@ type Mode = 'worker' | 'engineer';
 export default function AsphaltCalculator() {
     const { t, language } = useLanguage();
     const {
-        projectName, clientName, length, width,
+        projectName, clientName, siteName, length, width,
         calculatorMode, setCalculatorMode,
         tonnage, totalCost, currency, resetProject,
     } = useStore();
@@ -43,7 +43,7 @@ export default function AsphaltCalculator() {
         return () => window.removeEventListener('consent-visibility', sync);
     }, []);
 
-    const hasProjectData = Boolean(projectName || clientName || length || width || tonnage > 0);
+    const hasProjectData = Boolean(projectName || clientName || siteName || length || width || tonnage > 0);
 
     const clearSignature = () => {
         setSignatureData(null);

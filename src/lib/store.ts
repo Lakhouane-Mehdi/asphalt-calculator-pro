@@ -8,6 +8,7 @@ import { calculateTotal, parseLocaleNumber, AsphaltTonnageParams } from './calc/
 export const ProjectSchema = z.object({
     projectName: z.string().max(100).optional(),
     clientName: z.string().max(100).optional(),
+    siteName: z.string().max(100).optional(),
 });
 
 export const SpecsSchema = z.object({
@@ -75,6 +76,7 @@ interface AppState {
     // Project Info
     projectName: string;
     clientName: string;
+    siteName: string;
 
     // Mode
     calculatorMode: 'worker' | 'engineer';
@@ -108,6 +110,7 @@ interface AppState {
     // Setters
     setProjectName: (name: string) => void;
     setClientName: (name: string) => void;
+    setSiteName: (name: string) => void;
     setCalculatorMode: (mode: 'worker' | 'engineer') => void;
 
     // Global Specs
@@ -139,6 +142,8 @@ export interface LoadableJob {
     id?: number;
     projectName: string;
     clientName: string;
+    /** Absent on jobs saved before the site field existed. */
+    siteName?: string;
     length: string;
     width: string;
     layers: Layer[];
@@ -197,6 +202,7 @@ export const useStore = create<AppState>()(persist((set, get) => {
     const initialProject = {
         projectName: '',
         clientName: '',
+        siteName: '',
         length: '',
         width: '',
         layers: [{
@@ -235,6 +241,10 @@ export const useStore = create<AppState>()(persist((set, get) => {
         setClientName: (name) => {
             const result = ProjectSchema.safeParse({ clientName: name });
             if (result.success) set({ clientName: name, isDirty: true });
+        },
+        setSiteName: (name) => {
+            const result = ProjectSchema.safeParse({ siteName: name });
+            if (result.success) set({ siteName: name, isDirty: true });
         },
         setCalculatorMode: (calculatorMode) => set({ calculatorMode, isDirty: true }),
 
@@ -334,6 +344,7 @@ export const useStore = create<AppState>()(persist((set, get) => {
                 ...state,
                 projectName: job.projectName,
                 clientName: job.clientName,
+                siteName: job.siteName ?? '',
                 length: job.length,
                 width: job.width,
                 pricePerTon: job.pricePerTon,
