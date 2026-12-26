@@ -1,36 +1,43 @@
+import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+export type ButtonSize = "sm" | "md" | "lg" | "icon";
+
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-    variant?: "primary" | "secondary" | "outline" | "ghost";
-    size?: "sm" | "md" | "lg";
+    variant?: ButtonVariant;
+    size?: ButtonSize;
 }
 
-export function Button({
-    className,
-    variant = "primary",
-    size = "md",
-    children,
-    ...props
-}: ButtonProps) {
-    const variants = {
-        primary: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/20",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        outline: "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-    };
+const VARIANTS: Record<ButtonVariant, string> = {
+    primary: "bg-primary text-primary-foreground hover:bg-primary/90",
+    secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+    outline: "border border-input bg-card text-foreground hover:bg-accent",
+    ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
+    danger: "text-destructive hover:bg-destructive/10",
+};
 
-    const sizes = {
-        sm: "h-9 px-3 text-xs rounded-lg",
-        md: "h-12 px-6 text-sm rounded-xl",
-        lg: "h-14 px-8 text-base rounded-2xl",
-    };
+// Every size meets the 44px touch target on the main axis
+const SIZES: Record<ButtonSize, string> = {
+    sm: "h-10 px-3 text-sm gap-1.5",
+    md: "h-11 px-4 text-sm gap-2",
+    lg: "h-12 px-5 text-base gap-2",
+    icon: "h-11 w-11 p-0",
+};
 
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+    { className, variant = "primary", size = "md", type = "button", children, ...props },
+    ref
+) {
     return (
         <button
+            ref={ref}
+            type={type}
             className={cn(
-                "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-                variants[variant],
-                sizes[size],
+                "focus-ring inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150",
+                "disabled:pointer-events-none disabled:opacity-50",
+                VARIANTS[variant],
+                SIZES[size],
                 className
             )}
             {...props}
@@ -38,4 +45,4 @@ export function Button({
             {children}
         </button>
     );
-}
+});

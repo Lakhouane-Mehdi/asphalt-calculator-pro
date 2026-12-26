@@ -56,6 +56,11 @@ export async function getJob(id: number): Promise<SavedJob | undefined> {
     return jobDb.jobs.get(id);
 }
 
+/** Persist an issued invoice number without overwriting other saved job fields. */
+export async function assignInvoiceNumber(id: number, invoiceNumber: string): Promise<void> {
+    await jobDb.jobs.update(id, { invoiceNumber, documentType: 'invoice', updatedAt: Date.now() });
+}
+
 export async function saveJob(job: Omit<SavedJob, 'id' | 'createdAt' | 'updatedAt'>, existingId?: number): Promise<number> {
     const now = Date.now();
 

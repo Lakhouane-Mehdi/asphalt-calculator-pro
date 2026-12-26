@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.git/
+.env*
+tmp/
+legacy_v2/
+smart-field-temp/
+.agents/
+.codex/
+.claude/
+*.tsbuildinfo

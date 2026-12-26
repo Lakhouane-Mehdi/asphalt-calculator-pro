@@ -50,6 +50,7 @@ legacy_v2/
 
 # scratch / temp project folders
 smart-field-temp/
+tmp/
 
 # generated PWA service worker (next-pwa output)
 public/sw.js

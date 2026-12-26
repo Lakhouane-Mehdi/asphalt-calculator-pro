@@ -2,13 +2,15 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import CookieBanner from "@/components/ui/CookieBanner";
+import { ToastProvider } from "@/components/ui/Toast";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { ThemeProvider, THEME_INIT_SCRIPT } from "@/contexts/ThemeContext";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Smart Field: Asphalt Calculator by Mehdi Lakhouane",
-  description: "Advanced field assistant for asphalt professionals. Developed by Mehdi Lakhouane, featuring German Standards (RStO), Logistics planning, and Quality Control tools.",
+  description: "Field assistant for asphalt crews. Tonnage per layer to German RStO standards, truck cycles, cooling window and PDF quotes, invoices and placement reports. Developed by Mehdi Lakhouane.",
   applicationName: "Smart Field",
   authors: [{ name: "Mehdi Lakhouane", url: "https://mehdi-lakhouanes-projects.vercel.app" }],
   keywords: ["Asphalt Calculator", "Mehdi Lakhouane", "Smart Field", "Construction App", "Bitumen", "RStO", "German Standards", "Paving Tools"],
@@ -23,22 +25,24 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Smart Field",
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
   openGraph: {
     title: "Smart Field by Mehdi Lakhouane",
-    description: "The ultimate Asphalt & Logistics calculator for professionals.",
+    description: "Asphalt quantity, logistics and cooling calculator for paving crews.",
     siteName: "Smart Field",
     type: "website",
   }
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f3ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#171c1a" },
+  ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false, // Often desired for app-like feel
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -47,12 +51,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="de" className="dark">
-      <body className={`${inter.className} antialiased`}>
-        <LanguageProvider>
-          {children}
-          <CookieBanner />
-        </LanguageProvider>
+    <html lang="de" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="font-sans antialiased">
+        <ThemeProvider>
+          <LanguageProvider>
+            <ToastProvider>
+              {children}
+              <CookieBanner />
+            </ToastProvider>
+          </LanguageProvider>
+        </ThemeProvider>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

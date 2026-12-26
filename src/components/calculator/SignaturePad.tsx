@@ -2,6 +2,8 @@
 
 import { useRef } from "react";
 import SignatureCanvas from "react-signature-canvas";
+import { Section } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SignaturePadProps {
@@ -12,49 +14,42 @@ export default function SignaturePad({ onSave }: SignaturePadProps) {
     const { t } = useLanguage();
     const sigCanvas = useRef<SignatureCanvas>(null);
 
-    // Provide a way to lift the state back up when drawn
     const handleEnd = () => {
         if (sigCanvas.current && !sigCanvas.current.isEmpty()) {
-            onSave(sigCanvas.current.getTrimmedCanvas().toDataURL('image/png'));
+            // Export directly: the library's trim-canvas interop fails in the browser bundle.
+            onSave(sigCanvas.current.getCanvas().toDataURL('image/png'));
         } else {
             onSave(null);
         }
     };
 
     const clearSignature = () => {
-        if (sigCanvas.current) {
-            sigCanvas.current.clear();
-            onSave(null);
-        }
+        sigCanvas.current?.clear();
+        onSave(null);
     };
 
     return (
-        <div className="space-y-2">
-            <div className="flex justify-between items-end">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    {t('signature') || 'Signature (Optional)'}
-                </label>
-                <button
-                    onClick={clearSignature}
-                    className="text-[10px] text-muted-foreground hover:text-destructive underline"
-                >
-                    {t('clear') || 'Clear'}
-                </button>
-            </div>
-
-            <div className="border-2 border-dashed border-border rounded-xl bg-card overflow-hidden">
+        <Section
+            title={t('signature')}
+            description={t('signatureHint')}
+            actions={
+                <Button variant="ghost" size="sm" onClick={clearSignature}>
+                    {t('clear')}
+                </Button>
+            }
+        >
+            {/* CSS softens the pad; exported PNG remains transparent for white PDF pages. */}
+            <div className="signature-surface overflow-hidden rounded-lg border border-input">
                 <SignatureCanvas
                     ref={sigCanvas}
                     onEnd={handleEnd}
-                    penColor="black"
+                    penColor="#111827"
                     canvasProps={{
                         className: 'w-full h-32 cursor-crosshair touch-none',
+                        'aria-label': t('signature'),
                     }}
                 />
             </div>
-            <p className="text-[10px] text-muted-foreground text-center">
-                {t('signatureHint') || 'Draw above to sign the Einbauprotokoll'}
-            </p>
-        </div>
+        </Section>
     );
 }

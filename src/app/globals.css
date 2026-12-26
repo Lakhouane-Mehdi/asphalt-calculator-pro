@@ -2,103 +2,158 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Design tokens. Every colour in the app resolves to one of these variables,
+  so a theme is nothing more than a different set of values.
+  Spacing follows an 8px grid (Tailwind's default scale), radius is 8-10px.
+*/
 @layer base {
   :root {
-    /* Premium Foundation - Light Mode (Minimal usage, focusing on Dark) */
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 210 100% 45%;
+    color-scheme: light;
+    --background: 45 12% 87%;
+    --foreground: 158 32% 15%;
+    --card: 45 15% 92%;
+    --card-foreground: 158 32% 15%;
+    --popover: 45 15% 92%;
+    --popover-foreground: 158 32% 15%;
+    --primary: 157 43% 23%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 210 100% 45%;
-    --radius: 0.75rem;
-  }
-
-  .dark {
-    /* Premium Asphalt/Smart Field - Dark Mode (Default) */
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    /* Primary: Industrial Blue for high visibility/premium feel */
-    --primary: 210 100% 56%;
-    --primary-foreground: 0 0% 100%;
-    /* Secondary: Deep Asphalt Grey */
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 210 100% 56%;
-  }
-
-  /* Ultra High Contrast (Sunlight Mode)
-     Intentionally stays amber-on-black regardless of the blue brand colour:
-     yellow/amber on black is the most legible pairing in direct sunlight,
-     which is the entire point of this theme. Do not "harmonise" it. */
-  .theme-sunlight {
-    --background: 0 0% 0%; /* Pure Black */
-    --foreground: 47.9 95.8% 53.1%; /* Bright Yellow/Amber */
-    --card: 0 0% 5%; /* Very Dark Grey */
-    --card-foreground: 47.9 95.8% 53.1%;
-    --popover: 0 0% 0%;
-    --popover-foreground: 47.9 95.8% 53.1%;
-    --primary: 47.9 95.8% 53.1%; 
-    --primary-foreground: 0 0% 0%; 
-    --secondary: 47.9 95.8% 20%; /* Darker Amber for slight differentiation */
-    --secondary-foreground: 47.9 95.8% 53.1%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 47.9 95.8% 40%;
-    --accent: 47.9 95.8% 20%;
-    --accent-foreground: 47.9 95.8% 53.1%;
-    --destructive: 0 100% 50%; /* Pure Red */
+    --secondary: 100 8% 84%;
+    --secondary-foreground: 158 32% 20%;
+    --muted: 45 9% 85%;
+    --muted-foreground: 150 7% 40%;
+    --accent: 140 10% 81%;
+    --accent-foreground: 158 32% 15%;
+    --destructive: 0 72% 44%;
     --destructive-foreground: 0 0% 100%;
-    --border: 47.9 95.8% 53.1%; /* Yellow Borders everywhere */
-    --input: 47.9 95.8% 53.1%;
-    --ring: 47.9 95.8% 53.1%;
+    --success: 152 60% 32%;
+    --warning: 340 55% 40%;
+    --border: 90 8% 83%;
+    --input: 100 6% 59%;
+    --ring: 157 43% 23%;
+    --radius: 0.5rem;
+    --signature-surface: 52 10% 85%;
   }
-}
 
-@layer base {
+  /* Graphite dark mode: charcoal surfaces, never pure black */
+  .dark {
+    color-scheme: dark;
+    --background: 160 9% 10%;
+    --foreground: 45 18% 92%;
+    --card: 160 8% 13%;
+    --card-foreground: 45 18% 92%;
+    --popover: 160 8% 15%;
+    --popover-foreground: 45 18% 92%;
+    --primary: 148 30% 68%;
+    --primary-foreground: 158 40% 12%;
+    --secondary: 155 10% 19%;
+    --secondary-foreground: 45 12% 88%;
+    --muted: 155 7% 17%;
+    --muted-foreground: 110 7% 67%;
+    --accent: 150 12% 23%;
+    --accent-foreground: 45 18% 92%;
+    --destructive: 0 70% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 55% 52%;
+    --warning: 340 65% 74%;
+    --border: 150 7% 26%;
+    --input: 150 7% 39%;
+    --ring: 148 30% 68%;
+  }
+
+
   * {
     @apply border-border;
   }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 5rem;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Numbers line up in tables and result panels */
+  input,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Hide number spinners; the app uses inputMode="decimal" text fields */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  input[type="range"] {
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    @apply h-5 w-5 appearance-none rounded-full border-2 border-background bg-primary;
+  }
+  input[type="range"]::-moz-range-thumb {
+    @apply h-5 w-5 rounded-full border-2 border-background bg-primary;
+  }
+
+  dialog::backdrop {
+    background: hsl(220 15% 5% / 0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer utilities {
-  .perspective-1000 {
-    perspective: 1000px;
+  .field-heading {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 500;
+    letter-spacing: -0.035em;
   }
-  .transform-style-3d {
-    transform-style: preserve-3d;
+  .signature-surface {
+    background: hsl(var(--signature-surface));
   }
-  .backface-hidden {
-    backface-visibility: hidden;
+  .dark .signature-surface {
+    background: hsl(var(--secondary));
   }
-  .rotate-y-180 {
-    transform: rotateY(180deg);
+  .dark .signature-surface canvas {
+    filter: invert(1);
+  }
+
+  .field-sidebar {
+    --card: 158 43% 14%;
+    --foreground: 45 25% 95%;
+    --muted-foreground: 140 12% 76%;
+    --border: 155 22% 27%;
+    --primary: 140 32% 76%;
+    --primary-foreground: 158 43% 14%;
+    --accent: 155 28% 24%;
+    --ring: 140 32% 76%;
+    color: hsl(var(--foreground));
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  /* Keyboard focus ring shared by interactive elements */
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
   }
 }

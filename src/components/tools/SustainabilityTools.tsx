@@ -1,97 +1,81 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Leaf, Recycle, Factory } from "lucide-react";
-import { Card, CardHeader, CardContent } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { useEffect, useState } from "react";
+import { Card, CardContent } from "@/components/ui/Card";
+import { NumberInput } from "@/components/ui/NumberInput";
+import { Metric } from "@/components/ui/Metric";
+import PageHeader from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
-
 import { useStore } from "@/lib/store";
+import { parseLocaleNumber } from "@/lib/calc/calculations";
+import { formatNumber } from "@/lib/format";
+
+// Approximate hot-mix asphalt footprint; RAP replaces energy-intensive virgin binder and aggregate
+const CO2_KG_PER_TONNE = 25;
+const RAP_CO2_REDUCTION = 0.5;
+const BINDER_CONTENT = 0.05;
 
 export default function SustainabilityTools() {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const { tonnage: storeTonnage } = useStore();
-    const [rapPercentage, setRapPercentage] = useState<string>("0");
 
-    const [co2Emission, setCo2Emission] = useState<number>(0);
-    const [oilSaved, setOilSaved] = useState<number>(0);
+    const [tonnageInput, setTonnageInput] = useState(storeTonnage > 0 ? String(storeTonnage) : "");
+    const [rapPercentage, setRapPercentage] = useState("0");
 
+    // Follow the calculator while it has a figure; the field stays editable for ad-hoc checks
     useEffect(() => {
-        const tonnageVal = storeTonnage || 0;
-        const rap = parseFloat(rapPercentage) || 0;
+        if (storeTonnage > 0) setTonnageInput(String(storeTonnage));
+    }, [storeTonnage]);
 
-        // CO2 Calculation (Approx 25kg CO2 per ton of HMA)
-        const baseCo2Factor = 25; // kg/ton
-        const reductionFactor = rap / 100;
-        const factor = baseCo2Factor * (1 - (reductionFactor * 0.5));
-
-        const emission = tonnageVal * factor;
-
-        // Oil/Binder Saved
-        const binderContent = 0.05;
-        const binderSaved = tonnageVal * binderContent * reductionFactor * 1000; // kg
-
-        setCo2Emission(Math.round(emission));
-        setOilSaved(Math.round(binderSaved));
-    }, [storeTonnage, rapPercentage]);
+    const tonnage = parseLocaleNumber(tonnageInput);
+    const rapShare = Math.min(100, Math.max(0, parseLocaleNumber(rapPercentage))) / 100;
+    const co2Emission = Math.round(tonnage * CO2_KG_PER_TONNE * (1 - rapShare * RAP_CO2_REDUCTION));
+    const baselineEmission = Math.round(tonnage * CO2_KG_PER_TONNE);
+    const co2Saved = baselineEmission - co2Emission;
+    const binderSaved = Math.round(tonnage * BINDER_CONTENT * rapShare * 1000);
+    const fromCalculator = storeTonnage > 0 && tonnage === storeTonnage;
 
     return (
-        <Card className="animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
-            <CardHeader>
-                <div className="h-10 w-10 rounded-xl bg-green-500/20 flex items-center justify-center text-green-500">
-                    <Leaf className="h-6 w-6" />
-                </div>
-                <div>
-                    <h2 className="text-xl font-bold">{t('sustainability.title')}</h2>
-                    <p className="text-xs text-muted-foreground">{t('sustainability.subtitle')}</p>
-                </div>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                        label={t('sustainability.totalTonnage')}
-                        icon={Factory}
-                        type="number"
-                        value={storeTonnage.toString()}
-                        onChange={() => { }} // Readonly as it comes from calculator
-                        placeholder={t('placeholders.tonnage')}
-                        className="opacity-80"
-                    />
-                    <Input
-                        label={t('sustainability.rapPercent')}
-                        icon={Recycle}
-                        type="number"
-                        value={rapPercentage}
-                        onChange={(e) => setRapPercentage(e.target.value)}
-                        placeholder={t('placeholders.rap')}
-                    />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="rounded-xl bg-secondary/30 border border-border p-4 flex flex-col items-center justify-center text-center">
-                        <span className="text-xs font-medium text-muted-foreground mb-1">{t('sustainability.co2')}</span>
-                        <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-bold text-foreground">{co2Emission}</span>
-                            <span className="text-xs font-medium text-muted-foreground">kg</span>
-                        </div>
-                        <p className="text-[10px] text-muted-foreground/60 mt-1">
-                            {t('sustainability.emissions')}
-                        </p>
+        <div className="mx-auto max-w-3xl">
+            <PageHeader title={t('sustainability.title')} description={t('sustainability.subtitle')} />
+            <Card>
+                <CardContent className="space-y-6">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <NumberInput
+                            label={t('sustainability.totalTonnage')}
+                            unit={t('units.tonnage')}
+                            value={tonnageInput}
+                            onChange={setTonnageInput}
+                            placeholder={t('placeholders.tonnage')}
+                            hint={fromCalculator ? t('sustainability.fromCalculator') : undefined}
+                        />
+                        <NumberInput
+                            label={t('sustainability.rapPercent')}
+                            unit={t('units.percent')}
+                            value={rapPercentage}
+                            onChange={setRapPercentage}
+                            placeholder={t('placeholders.rap')}
+                        />
                     </div>
 
-                    <div className="rounded-xl bg-green-500/10 border border-green-500/20 p-4 flex flex-col items-center justify-center text-center">
-                        <span className="text-xs font-medium text-green-600 mb-1">{t('sustainability.binderSaved')}</span>
-                        <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-bold text-green-500">{oilSaved}</span>
-                            <span className="text-xs font-medium text-green-600">kg</span>
-                        </div>
-                        <p className="text-[10px] text-green-600/60 mt-1 flex items-center gap-1">
-                            {t('sustainability.basedOnRap', { percent: rapPercentage })}
-                        </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Metric size="xl" label={t('sustainability.co2')} value={formatNumber(co2Emission, language)} unit={t('units.kg')} hint={`${t('sustainability.baseline')}: ${formatNumber(baselineEmission, language)} kg`} />
+                        <Metric
+                            tone="primary"
+                            size="xl"
+                            label={t('sustainability.binderSaved')}
+                            value={formatNumber(binderSaved, language)}
+                            unit={t('units.kg')}
+                            hint={t('sustainability.basedOnRap', { percent: formatNumber(rapShare * 100, language) })}
+                        />
                     </div>
-                </div>
-            </CardContent>
-        </Card>
+                    {co2Saved > 0 && (
+                        <p className="rounded-lg border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">
+                            {t('sustainability.co2Saved', { amount: formatNumber(co2Saved, language) })}
+                        </p>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
     );
 }

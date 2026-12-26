@@ -2,11 +2,12 @@
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { FileCheck } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useStore, CURRENCY_SYMBOLS } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { parseLocaleNumber } from "@/lib/calc/calculations";
+import { formatMoney } from "@/lib/format";
 
 const REPORT_LABELS = {
     de: {
@@ -17,6 +18,7 @@ const REPORT_LABELS = {
         projectName: "Projektname",
         client: "Auftraggeber",
         site: "Baustelle",
+        value: "Wert",
         requirements: "Berechneter Bedarf",
         total: "Gesamt",
         materialCost: "Materialkosten (geschätzt)",
@@ -35,6 +37,7 @@ const REPORT_LABELS = {
         projectName: "Project Name",
         client: "Client / Contractor",
         site: "Construction Site",
+        value: "Value",
         requirements: "Calculated Requirements",
         total: "Total",
         materialCost: "Est. Material Cost",
@@ -47,53 +50,51 @@ const REPORT_LABELS = {
     },
 };
 
-export default function PDFReportButton() {
+interface PDFReportButtonProps {
+    disabled?: boolean;
+}
+
+export default function PDFReportButton({ disabled }: PDFReportButtonProps) {
     const { t, language } = useLanguage();
-    // Get all necessary data from the store
     const store = useStore();
 
     const generatePDF = () => {
         const isGerman = language === 'de';
         const L = isGerman ? REPORT_LABELS.de : REPORT_LABELS.en;
         const locale = isGerman ? 'de-DE' : 'en-US';
-        const symbol = CURRENCY_SYMBOLS[store.currency];
-        const money = (amount: number) => {
-            const formatted = amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            return isGerman ? `${formatted} ${symbol}` : `${symbol}${formatted}`;
-        };
 
-        const totalThickness = store.layers.reduce((sum, layer) => sum + parseLocaleNumber(layer.thickness), 0).toString();
+        const totalThickness = store.layers.reduce((sum, layer) => {
+            const thickness = parseLocaleNumber(layer.thickness, { decimal: true });
+            return sum + (layer.isLoose ? thickness / layer.compactionFactor : thickness);
+        }, 0).toLocaleString(locale, { maximumFractionDigits: 2 });
         const primaryDensity = store.layers[0]?.density || '2.4';
 
         const doc = new jsPDF();
 
-        // --- Header ---
         doc.setFontSize(22);
-        doc.setTextColor(30, 144, 255); // Brand blue
+        doc.setTextColor(30, 144, 255);
         doc.text(L.title, 14, 20);
 
         doc.setFontSize(10);
         doc.setTextColor(100);
-        doc.text(`${t('title') || 'Asphalt Calculator'} ${L.report}`, 14, 26);
+        doc.text(`${t('title')} ${L.report}`, 14, 26);
         doc.text(`${L.date}: ${new Date().toLocaleDateString(locale)}`, 14, 32);
 
-        // --- Project Info ---
         autoTable(doc, {
             startY: 40,
             head: [[L.projectDetails, '']],
             body: [
                 [L.projectName, store.projectName || '—'],
                 [L.client, store.clientName || '—'],
-                [L.site, '—'], // Placeholder for manual entry
+                [L.site, '—'],
             ],
             theme: 'grid',
             headStyles: { fillColor: [66, 66, 66] },
         });
 
-        // --- Technical Specs ---
         autoTable(doc, {
             startY: (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 10 : 40,
-            head: [[t('dimensions') || 'Dimensions & Specs', 'Value']],
+            head: [[t('dimensions'), L.value]],
             body: [
                 [`${t('length')} (${t('units.length')})`, store.length],
                 [`${t('width')} (${t('units.length')})`, store.width],
@@ -105,31 +106,30 @@ export default function PDFReportButton() {
             headStyles: { fillColor: [30, 144, 255], textColor: [255, 255, 255] },
         });
 
-        // --- Results ---
         autoTable(doc, {
             startY: (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 10 : 40,
             head: [[L.requirements, L.total]],
             body: [
-                [{ content: `${t('tonnage')} (${t('units.tonnage')})`, styles: { fontStyle: 'bold' } }, { content: store.tonnage.toString(), styles: { fontStyle: 'bold', textColor: [255, 0, 0] } }],
-                [L.materialCost, store.totalCost > 0 ? money(store.totalCost) : '—'],
+                [
+                    { content: `${t('tonnage')} (${t('units.tonnage')})`, styles: { fontStyle: 'bold' } },
+                    { content: store.tonnage.toString(), styles: { fontStyle: 'bold', textColor: [255, 0, 0] } },
+                ],
+                [L.materialCost, store.totalCost > 0 ? formatMoney(store.totalCost, language, store.currency) : '—'],
                 [L.totalLayers, store.layers.length.toString()],
             ],
             theme: 'grid',
             headStyles: { fillColor: [66, 66, 66] },
         });
 
-        // --- Signatures ---
         const finalY = (doc as any).lastAutoTable.finalY + 30;
 
         doc.setFontSize(10);
         doc.setTextColor(0);
         doc.text("__________________________", 14, finalY);
         doc.text(L.signatureManager, 14, finalY + 5);
-
         doc.text("__________________________", 110, finalY);
         doc.text(L.signatureClient, 110, finalY + 5);
 
-        // --- Footer ---
         doc.setFontSize(8);
         doc.setTextColor(150);
         doc.text(L.footer, 14, 285);
@@ -138,12 +138,9 @@ export default function PDFReportButton() {
     };
 
     return (
-        <Button
-            onClick={generatePDF}
-            className="w-full bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white shadow-lg space-x-2"
-        >
-            <FileCheck className="w-4 h-4" />
-            <span>{t('downloadReport') || 'Download PDF Report'}</span>
+        <Button variant="outline" className="w-full" onClick={generatePDF} disabled={disabled}>
+            <FileText className="h-4 w-4" />
+            {t('downloadReport')}
         </Button>
     );
 }

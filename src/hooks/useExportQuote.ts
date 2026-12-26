@@ -5,18 +5,19 @@ import { useStore } from "@/lib/store";
 import { generateQuote } from "@/lib/pdf/quote-generator";
 import { parseLocaleNumber } from "@/lib/calc/calculations";
 import { layerDisplayName } from "@/lib/calc/layer-names";
+import { assignInvoiceNumber } from "@/lib/db/jobs";
 
 export function useExportQuote() {
     const { language } = useLanguage();
     const {
         projectName, clientName, tonnage, netTonnage, area, totalCost,
         length, width, pricePerTon, layers,
-        currency, wastePercent, documentType, company, consumeInvoiceNumber
+        currency, wastePercent, documentType, company, issueInvoiceNumber, currentJobId
     } = useStore();
 
     const handleExport = (signatureData: string | null) => {
-        // Invoice numbers must be sequential and gap-free; only draw one when issuing an invoice
-        const invoiceNumber = documentType === 'invoice' ? consumeInvoiceNumber() : undefined;
+        // Assign once and reuse on every re-export of this invoice.
+        const invoiceNumber = documentType === 'invoice' ? issueInvoiceNumber() : undefined;
 
         generateQuote({
             projectName,
@@ -46,6 +47,12 @@ export function useExportQuote() {
                 totalCost
             }
         });
+
+        if (invoiceNumber && currentJobId != null) {
+            void assignInvoiceNumber(currentJobId, invoiceNumber).catch(() => {
+                // The number remains in the persisted calculator store and can be saved later.
+            });
+        }
     };
 
     return { handleExport };

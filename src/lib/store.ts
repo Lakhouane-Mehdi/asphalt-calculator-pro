@@ -91,9 +91,12 @@ interface AppState {
     wastePercent: string;
     documentType: 'quote' | 'invoice';
     company: CompanyProfile;
+    /** Assigned once when an invoice is first issued, then reused for re-exports. */
+    invoiceNumber?: string;
 
     // Id of the saved job currently open, if any
     currentJobId: number | null;
+    isDirty: boolean;
 
     // Calculator Results (Computed)
     tonnage: number;      // includes waste allowance
@@ -114,16 +117,20 @@ interface AppState {
     setWastePercent: (percent: string) => void;
     setDocumentType: (type: 'quote' | 'invoice') => void;
     updateCompany: (updates: Partial<CompanyProfile>) => void;
-    consumeInvoiceNumber: () => string;
+    issueInvoiceNumber: () => string;
 
     // Layer Management
     addLayer: (layer: Omit<Layer, 'id' | 'tonnage'>) => void;
     updateLayer: (id: string, updates: Partial<Layer>) => void;
     removeLayer: (id: string) => void;
+    duplicateLayer: (id: string) => void;
+    /** Swap a layer with its neighbour. Order matters: layers are named top-down. */
+    moveLayer: (id: string, direction: -1 | 1) => void;
 
     // Project lifecycle
     resetProject: () => void;
     setCurrentJobId: (id: number | null) => void;
+    markProjectSaved: () => void;
     loadJob: (job: LoadableJob) => void;
 }
 
@@ -140,6 +147,7 @@ export interface LoadableJob {
     currency: Currency;
     calculatorMode: 'worker' | 'engineer';
     documentType: 'quote' | 'invoice';
+    invoiceNumber?: string;
 }
 
 // --- Store Implementation ---
@@ -200,6 +208,8 @@ export const useStore = create<AppState>()(persist((set, get) => {
         totalCost: 0,
         pricePerTon: '',
         currentJobId: null as number | null,
+        isDirty: false,
+        invoiceNumber: undefined as string | undefined,
     };
 
     return {
@@ -220,37 +230,42 @@ export const useStore = create<AppState>()(persist((set, get) => {
 
         setProjectName: (name) => {
             const result = ProjectSchema.safeParse({ projectName: name });
-            if (result.success) set({ projectName: name });
+            if (result.success) set({ projectName: name, isDirty: true });
         },
         setClientName: (name) => {
             const result = ProjectSchema.safeParse({ clientName: name });
-            if (result.success) set({ clientName: name });
+            if (result.success) set({ clientName: name, isDirty: true });
         },
-        setCalculatorMode: (calculatorMode) => set({ calculatorMode }),
+        setCalculatorMode: (calculatorMode) => set({ calculatorMode, isDirty: true }),
 
         setSpecs: (specs) => {
             const valid = Object.values(specs).every(v => typeof v === 'string' && /^[\d,.]*$/.test(v));
             if (valid) {
-                set((state) => ({ ...state, ...specs, ...runCalculations(specs) }));
+                set((state) => ({ ...state, ...specs, ...runCalculations(specs), isDirty: true }));
             }
         },
         setPricePerTon: (pricePerTon) => {
             if (/^[\d,.]*$/.test(pricePerTon)) {
-                set((state) => ({ ...state, pricePerTon, ...runCalculations({ pricePerTon }) }));
+                set((state) => ({ ...state, pricePerTon, ...runCalculations({ pricePerTon }), isDirty: true }));
             }
         },
-        setCurrency: (currency) => set({ currency }),
+        setCurrency: (currency) => set({ currency, isDirty: true }),
         setWastePercent: (wastePercent) => {
             if (/^[\d,.]*$/.test(wastePercent)) {
-                set((state) => ({ ...state, wastePercent, ...runCalculations({ wastePercent }) }));
+                set((state) => ({ ...state, wastePercent, ...runCalculations({ wastePercent }), isDirty: true }));
             }
         },
-        setDocumentType: (documentType) => set({ documentType }),
+        setDocumentType: (documentType) => set({ documentType, isDirty: true }),
         updateCompany: (updates) => set((state) => ({ company: { ...state.company, ...updates } })),
-        consumeInvoiceNumber: () => {
-            const { company } = get();
+        issueInvoiceNumber: () => {
+            const { company, invoiceNumber } = get();
+            if (invoiceNumber) return invoiceNumber;
             const number = `${company.invoicePrefix}${new Date().getFullYear()}-${String(company.nextInvoiceNumber).padStart(4, '0')}`;
-            set({ company: { ...company, nextInvoiceNumber: company.nextInvoiceNumber + 1 } });
+            set({
+                invoiceNumber: number,
+                isDirty: true,
+                company: { ...company, nextInvoiceNumber: company.nextInvoiceNumber + 1 },
+            });
             return number;
         },
 
@@ -263,19 +278,42 @@ export const useStore = create<AppState>()(persist((set, get) => {
                     tonnage: 0
                 };
                 const newLayers = [...state.layers, newLayer];
-                return { ...state, ...runCalculations({ layers: newLayers }) };
+                return { ...state, ...runCalculations({ layers: newLayers }), isDirty: true };
             });
         },
         updateLayer: (id, updates) => {
             set((state) => {
                 const newLayers = state.layers.map(l => l.id === id ? { ...l, ...updates } : l);
-                return { ...state, ...runCalculations({ layers: newLayers }) };
+                return { ...state, ...runCalculations({ layers: newLayers }), isDirty: true };
             });
         },
         removeLayer: (id) => {
             set((state) => {
                 const newLayers = state.layers.filter(l => l.id !== id);
-                return { ...state, ...runCalculations({ layers: newLayers }) };
+                return { ...state, ...runCalculations({ layers: newLayers }), isDirty: true };
+            });
+        },
+        duplicateLayer: (id) => {
+            set((state) => {
+                const index = state.layers.findIndex((layer) => layer.id === id);
+                if (index === -1) return state;
+                const copy = {
+                    ...state.layers[index],
+                    id: `layer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                };
+                const newLayers = [...state.layers];
+                newLayers.splice(index + 1, 0, copy);
+                return { ...state, ...runCalculations({ layers: newLayers }), isDirty: true };
+            });
+        },
+        moveLayer: (id, direction) => {
+            set((state) => {
+                const from = state.layers.findIndex(l => l.id === id);
+                const to = from + direction;
+                if (from === -1 || to < 0 || to >= state.layers.length) return state;
+                const newLayers = [...state.layers];
+                [newLayers[from], newLayers[to]] = [newLayers[to], newLayers[from]];
+                return { ...state, ...runCalculations({ layers: newLayers }), isDirty: true };
             });
         },
 
@@ -288,6 +326,7 @@ export const useStore = create<AppState>()(persist((set, get) => {
         },
 
         setCurrentJobId: (currentJobId) => set({ currentJobId }),
+        markProjectSaved: () => set({ isDirty: false }),
 
         // Restore a saved job and recompute results from its inputs
         loadJob: (job) => {
@@ -302,7 +341,9 @@ export const useStore = create<AppState>()(persist((set, get) => {
                 currency: job.currency,
                 calculatorMode: job.calculatorMode,
                 documentType: job.documentType,
+                invoiceNumber: job.invoiceNumber,
                 currentJobId: job.id ?? null,
+                isDirty: false,
                 // Returns `layers` with per-layer tonnages recomputed, plus the totals
                 ...runCalculations({
                     length: job.length,
@@ -314,4 +355,15 @@ export const useStore = create<AppState>()(persist((set, get) => {
             }));
         }
     };
-}, { name: 'asphalt-calculator-store' }));
+}, {
+    name: 'asphalt-calculator-store',
+    merge: (persisted, current) => {
+        const saved = persisted as Partial<AppState>;
+        const hasProjectData = Boolean(saved.projectName || saved.clientName || saved.length || saved.width);
+        return {
+            ...current,
+            ...saved,
+            isDirty: typeof saved.isDirty === 'boolean' ? saved.isDirty : hasProjectData,
+        };
+    },
+}));

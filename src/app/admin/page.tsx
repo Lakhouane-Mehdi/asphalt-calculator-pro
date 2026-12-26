@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
-import Navbar from '@/components/Navbar';
-import { BarChart3, Lock, RefreshCcw } from 'lucide-react';
+import { Lock, RefreshCcw } from 'lucide-react';
+import AppShell from '@/components/layout/AppShell';
+import PageHeader, { PageContainer } from '@/components/layout/PageHeader';
+import { Card, CardHeader, CardContent } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Metric } from '@/components/ui/Metric';
 
 interface CountryStat {
     country_code: string;
@@ -15,154 +20,120 @@ export default function AdminDashboard() {
     const [loading, setLoading] = useState(false);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [pin, setPin] = useState('');
+    const [error, setError] = useState<string | null>(null);
 
-    const fetchStats = async () => {
+    const fetchStats = useCallback(async () => {
         setLoading(true);
+        setError(null);
         try {
-            const res = await fetch('/api/analytics/stats', {
-                headers: {
-                    'x-admin-pin': pin
-                }
-            });
-
+            const res = await fetch('/api/analytics/stats', { headers: { 'x-admin-pin': pin } });
             if (res.status === 401) {
-                alert("Session Expired or Invalid PIN");
                 setIsAuthenticated(false);
-                return;
+                setError('Access denied');
+                return false;
             }
-
             const data = await res.json();
-            if (data.stats) {
-                setStats(data.stats);
-            }
-        } catch (error) {
-            console.error(error);
+            setStats(data.stats ?? []);
+            return true;
+        } catch {
+            setError('Connection error');
+            return false;
         } finally {
             setLoading(false);
         }
-    };
+    }, [pin]);
 
     useEffect(() => {
-        if (isAuthenticated) {
-            fetchStats();
-        }
-    }, [isAuthenticated]);
+        if (isAuthenticated) fetchStats();
+    }, [isAuthenticated, fetchStats]);
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        setLoading(true);
-        try {
-            const res = await fetch('/api/analytics/stats', {
-                headers: { 'x-admin-pin': pin }
-            });
-            if (res.ok) {
-                setIsAuthenticated(true);
-                const data = await res.json();
-                setStats(data.stats || []);
-            } else {
-                alert("Access Denied");
-            }
-        } catch {
-            alert("Connection error");
-        }
-        setLoading(false);
+        if (await fetchStats()) setIsAuthenticated(true);
     };
 
     if (!isAuthenticated) {
         return (
-            <main className="min-h-screen bg-background flex items-center justify-center p-4">
-                <form onSubmit={handleLogin} className="max-w-md w-full bg-secondary/30 p-8 rounded-3xl border border-white/10 backdrop-blur-xl text-center space-y-6">
-                    <div className="mx-auto w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center">
-                        <Lock className="w-8 h-8 text-primary" />
+            <main className="flex min-h-screen items-center justify-center p-4">
+                <form onSubmit={handleLogin} className="w-full max-w-sm space-y-5 rounded-lg border border-border bg-card p-6">
+                    <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                            <Lock className="h-4 w-4" />
+                        </span>
+                        <h1 className="text-base font-semibold">Admin access</h1>
                     </div>
-                    <h1 className="text-2xl font-bold">Admin Access</h1>
-                    <input
+                    <Input
+                        label="PIN"
                         type="password"
                         value={pin}
                         onChange={(e) => setPin(e.target.value)}
-                        placeholder="Enter PIN"
-                        className="w-full bg-background/50 border border-white/10 rounded-xl px-4 py-3 text-center text-xl tracking-widest"
+                        autoComplete="current-password"
                         autoFocus
+                        warning={error ?? undefined}
                     />
-                    <button type="submit" className="w-full bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition">
-                        Unlock Dashboard
-                    </button>
+                    <Button type="submit" className="w-full" disabled={loading || !pin}>
+                        Unlock dashboard
+                    </Button>
                 </form>
             </main>
         );
     }
 
+    const total = stats.reduce((acc, curr) => acc + parseInt(curr.count, 10), 0);
+    const max = Math.max(1, ...stats.map((s) => parseInt(s.count, 10)));
+
     return (
-        <main className="min-h-screen bg-background text-foreground">
-            <Navbar />
+        <AppShell>
+            <PageContainer>
+                <PageHeader
+                    title="Analytics"
+                    description="Anonymous, country-level usage. Nothing else is recorded."
+                    actions={
+                        <Button variant="outline" size="sm" onClick={fetchStats} disabled={loading}>
+                            <RefreshCcw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+                            Refresh
+                        </Button>
+                    }
+                />
 
-            <div className="max-w-7xl mx-auto px-4 pt-32 pb-12">
-                <div className="flex items-center justify-between mb-12">
-                    <div>
-                        <h1 className="text-4xl font-black tracking-tight">Analytics Dashboard</h1>
-                        <p className="text-muted-foreground mt-2">Real-time anonymous user distribution.</p>
-                    </div>
-                    <button
-                        type="button"
-                        title="Refresh stats"
-                        onClick={fetchStats}
-                        disabled={loading}
-                        className="p-3 bg-secondary rounded-xl hover:bg-secondary/80 transition disabled:opacity-50"
-                    >
-                        <RefreshCcw className={`w-6 h-6 ${loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
-
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Summary Card */}
-                    <div className="col-span-full lg:col-span-2 bg-secondary/20 border border-white/5 rounded-3xl p-8">
-                        <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-                            <BarChart3 className="w-5 h-5 text-primary" />
-                            User Distribution by Country
-                        </h3>
-
-                        <div className="space-y-4">
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+                    <Card>
+                        <CardHeader title="Users by country" />
+                        <CardContent>
                             {stats.length === 0 ? (
-                                <p className="text-muted-foreground italic">No data yet. Wait for users to accept cookies!</p>
+                                <p className="text-sm text-muted-foreground">No data yet.</p>
                             ) : (
-                                stats.map((stat) => (
-                                    <div key={stat.country_code} className="space-y-2">
-                                        <div className="flex justify-between text-sm">
-                                            <span className="font-bold flex items-center gap-2">
-                                                <div className="relative w-6 h-[18px]">
-                                                    <Image
-                                                        src={`https://flagcdn.com/24x18/${stat.country_code.toLowerCase()}.png`}
-                                                        alt={stat.country_code}
-                                                        fill
-                                                        className="rounded-sm object-cover"
-                                                    />
+                                <ul className="space-y-3">
+                                    {stats.map((stat) => {
+                                        const count = parseInt(stat.count, 10);
+                                        const unknown = stat.country_code === 'Unknown';
+                                        return (
+                                            <li key={stat.country_code} className="space-y-1.5">
+                                                <div className="flex items-center justify-between text-sm">
+                                                    <span className="flex items-center gap-2 font-medium">
+                                                        {!unknown && (
+                                                            <span className="relative h-[15px] w-5 overflow-hidden rounded-sm">
+                                                                <Image src={`https://flagcdn.com/24x18/${stat.country_code.toLowerCase()}.png`} alt="" fill className="object-cover" />
+                                                            </span>
+                                                        )}
+                                                        {unknown ? 'Unknown' : stat.country_code}
+                                                    </span>
+                                                    <span className="tabular text-muted-foreground">{count}</span>
                                                 </div>
-                                                {stat.country_code === 'Unknown' ? 'Global / Unknown' : stat.country_code}
-                                            </span>
-                                            <span className="text-muted-foreground">{stat.count} users</span>
-                                        </div>
-                                        <div className="h-3 bg-secondary/50 rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full bg-primary rounded-full transition-all duration-1000"
-                                                style={{ width: `${(parseInt(stat.count) / Math.max(...stats.map(s => parseInt(s.count)))) * 100}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                ))
+                                                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                                                    <div className="h-full rounded-full bg-primary" style={{ width: `${(count / max) * 100}%` }} />
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
                             )}
-                        </div>
-                    </div>
+                        </CardContent>
+                    </Card>
 
-                    {/* Quick Stats or Upsell */}
-                    <div className="bg-gradient-to-br from-primary/10 to-transparent border border-primary/20 rounded-3xl p-8 flex flex-col justify-center text-center">
-                        <h3 className="text-2xl font-bold text-primary mb-2">Total Touchpoints</h3>
-                        <p className="text-6xl font-black tracking-tighter">
-                            {stats.reduce((acc, curr) => acc + parseInt(curr.count), 0)}
-                        </p>
-                        <p className="text-sm text-muted-foreground mt-4">Anonymous interactions tracked</p>
-                    </div>
+                    <Metric tone="primary" size="xl" label="Total sessions" value={total} hint="Consented, anonymous" />
                 </div>
-            </div>
-        </main>
+            </PageContainer>
+        </AppShell>
     );
 }

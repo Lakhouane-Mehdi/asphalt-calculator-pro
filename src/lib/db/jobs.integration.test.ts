@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
     jobDb, listJobs, getJob, saveJob, deleteJob,
-    duplicateJob, exportJobs, importJobs, type SavedJob
+    duplicateJob, exportJobs, importJobs, assignInvoiceNumber, type SavedJob
 } from './jobs';
 
 type NewJob = Omit<SavedJob, 'id' | 'createdAt' | 'updatedAt'>;
@@ -101,6 +101,18 @@ describe('duplicate', () => {
 
     it('returns undefined for a missing job', async () => {
         expect(await duplicateJob(4242, 'Nope')).toBeUndefined();
+    });
+});
+
+describe('invoice trail', () => {
+    it('attaches an issued invoice number without replacing the project', async () => {
+        const id = await saveJob(makeJob());
+        await assignInvoiceNumber(id, 'RE-2026-0001');
+
+        const job = await getJob(id);
+        expect(job!.invoiceNumber).toBe('RE-2026-0001');
+        expect(job!.documentType).toBe('invoice');
+        expect(job!.projectName).toBe('Hauptstraße Overlay');
     });
 });
 

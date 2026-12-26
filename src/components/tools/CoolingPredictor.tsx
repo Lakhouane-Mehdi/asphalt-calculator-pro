@@ -1,104 +1,77 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Thermometer, Wind, Clock, AlertTriangle } from "lucide-react";
-import { Card, CardHeader, CardContent } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/Card";
+import { NumberInput } from "@/components/ui/NumberInput";
+import { Metric } from "@/components/ui/Metric";
+import PageHeader from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { predictCoolingTime } from "@/lib/calc/calculations";
+import { predictCoolingTime, parseLocaleNumber } from "@/lib/calc/calculations";
+
+const RAPID_THRESHOLD_MIN = 15;
 
 export default function CoolingPredictor() {
     const { t } = useLanguage();
+    const [mixTemp, setMixTemp] = useState("160");
+    const [airTemp, setAirTemp] = useState("20");
+    const [windSpeed, setWindSpeed] = useState("5");
+    const [thickness, setThickness] = useState("4");
 
-    // Inputs
-    const [mixTemp, setMixTemp] = useState<string>("160");
-    const [airTemp, setAirTemp] = useState<string>("20");
-    const [windSpeed, setWindSpeed] = useState<string>("5");
-    const [thickness, setThickness] = useState<string>("4");
-
-    // Results
-    const [timeAvailable, setTimeAvailable] = useState<number>(0);
-
-    useEffect(() => {
-        const time = predictCoolingTime({
-            mixTemp: parseFloat(mixTemp) || 0,
-            airTemp: parseFloat(airTemp) || 0,
-            windSpeed: parseFloat(windSpeed) || 0,
-            thickness: parseFloat(thickness) || 4,
-        });
-        setTimeAvailable(time);
-    }, [mixTemp, airTemp, windSpeed, thickness]);
+    const timeAvailable = predictCoolingTime({
+        mixTemp: parseLocaleNumber(mixTemp),
+        airTemp: parseLocaleNumber(airTemp),
+        windSpeed: parseLocaleNumber(windSpeed),
+        thickness: parseLocaleNumber(thickness, { decimal: true }) || 4,
+    });
+    const isTight = timeAvailable > 0 && timeAvailable < RAPID_THRESHOLD_MIN;
+    const windowPercent = Math.min(100, (timeAvailable / 60) * 100);
 
     return (
-        <Card className="animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
-            <CardHeader>
-                <div className="h-10 w-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-500">
-                    <Thermometer className="h-6 w-6" />
-                </div>
-                <div>
-                    <h2 className="text-xl font-bold">{t('cooling.title')}</h2>
-                    <p className="text-xs text-muted-foreground">{t('cooling.subtitle')}</p>
-                </div>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Input
-                        label={t('cooling.mixTemp')}
-                        icon={Thermometer}
-                        type="number"
-                        value={mixTemp}
-                        onChange={(e) => setMixTemp(e.target.value)}
-                        placeholder="160"
-                    />
-                    <Input
-                        label={t('cooling.airTemp')}
-                        icon={Wind}
-                        type="number"
-                        value={airTemp}
-                        onChange={(e) => setAirTemp(e.target.value)}
-                        placeholder="20"
-                    />
-                    <Input
-                        label={t('cooling.windSpeed')}
-                        icon={Wind}
-                        type="number"
-                        value={windSpeed}
-                        onChange={(e) => setWindSpeed(e.target.value)}
-                        placeholder="10"
-                    />
-                    <Input
-                        label={t('cooling.thickness')}
-                        icon={Thermometer}
-                        type="number"
-                        value={thickness}
-                        onChange={(e) => setThickness(e.target.value)}
-                        placeholder="4"
-                    />
-                </div>
-
-                <div className="rounded-xl bg-blue-500/10 border border-blue-500/20 p-4 flex flex-col items-center justify-center text-center">
-                    <span className="text-xs font-medium text-blue-500 mb-1">{t('cooling.timeAvailable')}</span>
-                    <div className="flex items-baseline gap-1">
-                        <span className="text-4xl font-bold text-blue-500">{timeAvailable}</span>
-                        <span className="text-sm font-medium text-blue-500">min</span>
+        <div>
+            <PageHeader title={t('cooling.title')} description={t('cooling.subtitle')} />
+            <Card>
+                <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+                    <div className="grid grid-cols-2 gap-4 rounded-lg border border-border bg-background p-4 lg:row-span-3 lg:content-start">
+                        <NumberInput label={t('cooling.mixTemp')} unit={t('units.celsius')} value={mixTemp} onChange={setMixTemp} />
+                        <NumberInput label={t('cooling.airTemp')} unit={t('units.celsius')} value={airTemp} onChange={setAirTemp} />
+                        <NumberInput label={t('cooling.windSpeed')} unit={t('units.kmh')} value={windSpeed} onChange={setWindSpeed} />
+                        <NumberInput label={t('cooling.thickness')} unit={t('units.thickness')} value={thickness} onChange={setThickness} />
                     </div>
-                    <p className="text-[10px] text-blue-500/60 mt-1 flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {t('cooling.coreTempNote')}
+
+                    <Metric
+                        tone={isTight ? "warning" : "primary"}
+                        size="xl"
+                        label={t('cooling.timeAvailable')}
+                        value={timeAvailable}
+                        unit={t('units.minutes')}
+                        hint={t('cooling.coreTempNote')}
+                    />
+
+                    <div className="space-y-2" aria-label={t('cooling.timeline')}>
+                        <div className="relative h-3 overflow-hidden rounded-full bg-muted">
+                            <div className={`h-full rounded-full transition-[width] duration-200 ${isTight ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${windowPercent}%` }} />
+                        </div>
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>{t('cooling.start')}</span>
+                            <span>15 min</span>
+                            <span>60 min</span>
+                        </div>
+                    </div>
+
+                    {isTight && (
+                        <p role="alert" className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2.5 text-sm text-warning">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                            {t('cooling.warning')}
+                        </p>
+                    )}
+
+                    <p className="text-xs leading-relaxed text-muted-foreground lg:col-span-2">
+                        <span className="font-medium text-foreground">{t('cooling.disclaimerTitle')}.</span>{' '}
+                        {t('cooling.disclaimer')}
                     </p>
-                </div>
-
-                {timeAvailable < 15 && timeAvailable > 0 && (
-                    <div className="flex items-center gap-2 text-xs text-red-500 font-medium bg-red-50 p-2 rounded border border-red-100 dark:bg-red-900/10 dark:border-red-900/30">
-                        <AlertTriangle className="h-4 w-4" />
-                        {t('cooling.warning')}
-                    </div>
-                )}
-
-                <div className="mt-4 p-3 bg-secondary/30 rounded-lg border border-border/50 text-[10px] text-muted-foreground leading-relaxed">
-                    <p className="font-semibold mb-1">Disclaimer</p>
-                    <p>This calculation is a heuristic estimate based on standard cooling rates for the given lift thickness. Actual cooling times may vary due to humidity and ground temperature. Always verify with a core thermometer.</p>
-                </div>
-            </CardContent>
-        </Card>
+                </CardContent>
+            </Card>
+        </div>
     );
 }
