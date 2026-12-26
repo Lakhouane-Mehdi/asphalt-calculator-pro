@@ -157,8 +157,8 @@ export const useStore = create<AppState>()(persist((set, get) => {
         const computationLayers: AsphaltTonnageParams[] = s.layers.map(l => ({
             length: parsedLength,
             width: parsedWidth,
-            thickness: parseInput(l.thickness),
-            density: parseInput(l.density),
+            thickness: parseInput(l.thickness, { decimal: true }),
+            density: parseInput(l.density, { decimal: true }),
             isLoose: l.isLoose,
             compactionFactor: l.compactionFactor
         }));
@@ -174,7 +174,7 @@ export const useStore = create<AppState>()(persist((set, get) => {
         const updatedLayers = s.layers.map(l => {
             const singleResult = calculateTotal([{
                 length: parsedLength, width: parsedWidth,
-                thickness: parseInput(l.thickness), density: parseInput(l.density),
+                thickness: parseInput(l.thickness, { decimal: true }), density: parseInput(l.density, { decimal: true }),
                 isLoose: l.isLoose, compactionFactor: l.compactionFactor
             }]);
             return { ...l, tonnage: singleResult.tonnage };

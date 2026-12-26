@@ -7,10 +7,21 @@
  * Parses user-entered numbers in both German and English notation.
  * Handles thousands separators: "1.234,56" → 1234.56, "1,234.56" → 1234.56,
  * "1.250" / "1,250" → 1250, "2,5" → 2.5, "0.125" → 0.125.
+ * Spaces and apostrophes also group ("1 250", "1'250"), and a trailing unit is
+ * ignored ("1,5 m" → 1.5).
+ *
+ * "2,350" is ambiguous on its own. Pass `decimal: true` for quantities that never
+ * reach the thousands (density, thickness) to read it as 2.35 rather than 2350.
  */
-export function parseLocaleNumber(raw: string | undefined | null): number {
+export function parseLocaleNumber(
+    raw: string | undefined | null,
+    { decimal = false }: { decimal?: boolean } = {}
+): number {
     if (!raw) return 0;
-    const val = raw.trim();
+    const val = raw
+        .trim()
+        .replace(/(\d)[\s'’](?=\d{3}(?!\d))/g, '$1')
+        .replace(/^([+-]?[\d.,]*\d)[^\d.,]*$/, '$1');
     const lastComma = val.lastIndexOf(',');
     const lastDot = val.lastIndexOf('.');
 
@@ -32,9 +43,9 @@ export function parseLocaleNumber(raw: string | undefined | null): number {
             // A single separator followed by exactly 3 digits after a 1-3 digit
             // integer part reads as thousands grouping ("1.250" = 1250), not as
             // a 3-decimal value — except "0.125", which can only be a decimal.
-            const isGrouping = fracPart.length === 3
-                && intPart.length >= 1 && intPart.length <= 3
-                && intPart !== '0';
+            const isGrouping = !decimal
+                && /^\d{3}$/.test(fracPart)
+                && /^[+-]?[1-9]\d{0,2}$/.test(intPart);
             normalized = isGrouping ? intPart + fracPart : `${intPart}.${fracPart}`;
         }
     } else {

@@ -43,6 +43,30 @@ describe('parseLocaleNumber', () => {
         expect(parseLocaleNumber('1234.567')).toBe(1234.567);
         expect(parseLocaleNumber('1234,567')).toBe(1234.567);
     });
+
+    it('reads three decimals as decimals when the field is decimal-only', () => {
+        expect(parseLocaleNumber('2,350', { decimal: true })).toBe(2.35);
+        expect(parseLocaleNumber('2.350', { decimal: true })).toBe(2.35);
+        expect(parseLocaleNumber('2,4', { decimal: true })).toBe(2.4);
+    });
+
+    it('never groups after a leading zero, signed or not', () => {
+        expect(parseLocaleNumber('-0,125')).toBe(-0.125);
+        expect(parseLocaleNumber('00,125')).toBe(0.125);
+        expect(parseLocaleNumber('-1.250')).toBe(-1250);
+    });
+
+    it('ignores a trailing unit', () => {
+        expect(parseLocaleNumber('1,5 m')).toBe(1.5);
+        expect(parseLocaleNumber('12 cm')).toBe(12);
+        expect(parseLocaleNumber('1.250 m')).toBe(1250);
+    });
+
+    it('accepts spaces and apostrophes as thousands separators', () => {
+        expect(parseLocaleNumber('1 250')).toBe(1250);
+        expect(parseLocaleNumber('1\u00a0234\u00a0567,5')).toBe(1234567.5);
+        expect(parseLocaleNumber("1'250.50")).toBe(1250.5);
+    });
 });
 
 describe('Asphalt Calculations', () => {
