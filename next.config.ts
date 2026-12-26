@@ -5,7 +5,8 @@ const withPWA = withPWAInit({
   dest: "public",
   cacheOnFrontEndNav: true,
   aggressiveFrontEndNavCaching: true,
-  reloadOnOnline: true,
+  // On by default. A reload on reconnect would discard a drawn signature
+  reloadOnOnline: false,
   // Service workers interfere with hot reload, so keep them out of dev
   disable: process.env.NODE_ENV === "development",
   workboxOptions: {
